@@ -1,0 +1,117 @@
+---
+title: "Predator-prey contact in the deep biosphere"
+author: "Jay T. Lennon"
+date: "`r format(Sys.time(), '%d %B, %Y')`"
+header-includes:
+   - \usepackage{array}
+output: pdf_document
+geometry: margin=2.54cm
+---
+
+## Overview
+Wan et al. (2026) asssembled genomes of Aridivitia from deep soils and recovered genes that suggest this bacterium may survive in the deep biosphere in parth via a predatory lifestyle (https://doi.org/10.1038/s41467-026-78342-x). In the following set of calcuations, I explore the probability of prey contact and the time that this would require based on simple assumptions and parameter estimates from the literature. 
+
+## Set working directory
+```{r}
+rm(list=ls())
+getwd()
+#setwd("~/GitHub/aridivitia")
+```
+
+## Host abundance
+```{r}
+# Abundance (cell/gram soil) 
+  # Kieft et al. (1993) [10.1007/BF00166030]
+  # Pereira et al. (2017) [10.1371/journal.pone.0180371]
+  # Frindte et al. (2020) [10.1038/s41598-020-73938-9]
+  # Hao et al. (2021) [10.1128/AEM.02673-20]
+N_g <- 10^6   
+
+# Bulk density of soil (gram/cm^3)
+  # Qiao et al. (2018) [10.1016/j.catena.2018.01.011]
+  # Zhu et al. (2019) [10.1016/j.scib.2019.03.021]
+b <- 1.5
+
+# Abundance (cell/cm3) 
+N_v <- N_g * b
+
+# Proportion of cells assumed to be susceptible to predation by Aridivitia
+  # Jurkevitch et al. (2000) [10.1128/AEM.66.6.2365-2371.2000]
+s <- 0.5 
+
+# Prey abundance (cells/cm^3 of soil)
+N_s <- N_v * s
+
+cat(sprintf("Susceptible prey abundance is %.1e cell/cm^3\n", N_s))
+```
+
+## Encounter radius
+Define the scale at which predation event occurs
+```{r}
+# Diameter of Aridivitia (um)
+  # Wan et al. (2026) [10.1038/s41467-026-78342-x]
+d_a <- 0.3 
+
+# Diameter of prey (um)
+d_p <- 0.5
+
+# Radius of contact (cm)
+r <- ((d_a + d_p) / 2) * 10^-4 
+
+cat(sprintf("Predator-prey contact radius is %.1e cm\n", r))
+```
+
+## Expected prey encounter
+Calculate probabilities and time required for predator to make contact with prey
+```{r}
+# Set the path length (m):
+L <- 1
+
+# Cylinder volume within contact distance (cm^3):
+V <- pi * r^2 * (100 * L)  # 100 cm per meter
+
+# Alpha: expected contacts per meter:
+alpha <- N_s * pi * r^2 * 100
+
+# Lambda: expected contacts along the path:
+lambda <- alpha * L
+cat(sprintf("Expected contacts over %.1f m: %.3f\n", L, lambda))
+
+# Probability of at least one contact:
+P_1 <- 1 - exp(-lambda)
+cat(sprintf("Chance of at least one contact over %.1f m: %.1f%%\n",
+            L, P_1 * 100))
+
+# Distance to travel to achieve probability of at least one contact 
+  # Set target probability for at least one contact over length L:
+    # P = 1 - exp(-alpha * L)
+    # Solving for L: L = -log(1 - P) / alpha
+P_target <- 0.95
+L95 <- -log(1 - P_target) / alpha # length in meters
+cat(sprintf(
+  "Path length for a %.0f%% chance of at least one contact: %.2f m\n",
+  P_target * 100, L95
+))
+```
+
+## Time needed to contact at least one prey with P_target and L95
+
+```{r}
+# Reports of twitching speeds in Pseudomonas and Neisseria
+  # Skerker and Berg (2001) [10.1073/pnas.121171698]
+  # Eriksson et al. (2015) [10.1186/s12866-015-0424-6]
+
+speed_um_s <- c(slow = 0.2, fast = 1.6)
+
+# Convert speeds from um/s to m/day
+speed_m_day <- speed_um_s * 86400 / 1e6
+
+# Calculate travel time at each speed bound
+time_days <- L95 / speed_m_day
+time_range_days <- range(time_days)
+
+cat(sprintf(
+  "Continuous travel time for a %.0f%% chance of at least one contact: %.0f 
+  to %.0f days\n", P_target * 100, time_range_days[1], time_range_days[2]
+))
+```
